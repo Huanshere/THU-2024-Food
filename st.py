@@ -1,5 +1,6 @@
 import json
 import os
+import sys
 import streamlit as st
 from dotenv import load_dotenv
 import matplotlib.pyplot as plt
@@ -18,9 +19,10 @@ from utils.get_eat_record import get_record
 from utils.process_data import process_data
 from utils.prompts import get_eat_habbit_prompt
 from utils.ask_gpt import ask_gpt
+from utils.bonus import get_shower_stats, get_card_stats
 
 st.set_page_config(
-    page_title="2024 华子食堂消费总结",
+    page_title="2025 华子食堂消费总结",
     page_icon="🍜",
     layout="wide"
 )
@@ -29,12 +31,44 @@ st.set_page_config(
 load_dotenv()
 
 # Get TEST_MODE from environment variables
-TEST_MODE = os.getenv('TEST_MODE', 'true').lower() == 'true'
+TEST_MODE = os.getenv('TEST_MODE', 'false').lower() == 'true'
 
 # 添加自定义 CSS 样式
 def load_css():
-    with open('utils/styles.css') as f:
-        st.markdown(f'<style>{f.read()}</style>', unsafe_allow_html=True)
+    # Resolve path so it works when packaged with PyInstaller (sys._MEIPASS)
+    possible_paths = [
+        os.path.join(os.getcwd(), 'utils', 'styles.css'),
+        os.path.join(os.path.dirname(__file__), 'utils', 'styles.css'),
+    ]
+    if getattr(sys, 'frozen', False):
+        possible_paths.insert(0, os.path.join(sys._MEIPASS, 'utils', 'styles.css'))
+
+    css_text = None
+    for p in possible_paths:
+        try:
+            with open(p, 'r', encoding='utf-8') as f:
+                css_text = f.read()
+                break
+        except UnicodeDecodeError:
+            try:
+                with open(p, 'r', encoding='gbk') as f:
+                    css_text = f.read()
+                    break
+            except Exception:
+                try:
+                    with open(p, 'rb') as f:
+                        css_text = f.read().decode('utf-8', errors='replace')
+                        break
+                except Exception:
+                    continue
+        except FileNotFoundError:
+            continue
+
+    if css_text is None:
+        st.warning('无法读取样式文件 `utils/styles.css`，将使用默认样式。')
+        return
+
+    st.markdown(f'<style>{css_text}</style>', unsafe_allow_html=True)
 
 def create_stat_card(title, value, location, date, comment, emoji=""):
     return f"""
@@ -65,17 +99,17 @@ def plot_merchant_spending(df_raw):
         except FileNotFoundError:
             st.warning("未找到apt-get命令，请手动安装fonts-noto-cjk包。")
         
-        plt.rcParams['font.sans-serif'] = ['Noto Sans CJK JP', 'Noto Sans CJK SC', 'Noto Sans CJK TC']
+        plt.rcParams['font.sans-serif'] = ['Noto Sans CJK JP', 'Noto Sans CJK SC', 'Noto Sans CJK TC', 'DengXian', 'SimHei', 'SimSun', 'WenQuanYi Micro Hei', 'FangSong_GB2312', 'KaiTi_GB2312']
     else:  # Windows
-        plt.rcParams['font.sans-serif'] = ['SimHei']
+        plt.rcParams['font.sans-serif'] = ['Microsoft YaHei', 'DengXian', 'SimSun', 'SimHei', 'KaiTi', 'FangSong']
     plt.rcParams['axes.unicode_minus'] = False
 
     # Create high-resolution figure
-    plt.figure(figsize=(12, len(merchant_spending) / 66 * 18), dpi=300)
+    plt.figure(figsize=(12, len(merchant_spending) / 66 * 18), dpi=500)
     
     # Set higher quality settings
-    plt.rcParams['figure.dpi'] = 300
-    plt.rcParams['savefig.dpi'] = 300
+    plt.rcParams['figure.dpi'] = 500
+    plt.rcParams['savefig.dpi'] = 500
     plt.rcParams['figure.figsize'] = [12, len(merchant_spending) / 66 * 18]
     plt.rcParams['figure.autolayout'] = True
     
@@ -100,23 +134,30 @@ def plot_merchant_spending(df_raw):
 
 def main():
     load_css()
-    st.title("🍜 2024 华子食堂消费总结")
+    st.title("🍜 2025 华子食堂消费总结")
+    
+    # Sidebar for configuration
+    with st.sidebar:
+        st.header("⚙️ LLM 设置")
+        base_url = st.text_input("Base URL", value=os.getenv("BASE_URL", "https://api.deepseek.com"))
+        model = st.text_input("Model", value=os.getenv("MODEL", "deepseek-chat"))
+        api_key = st.text_input("API Key", value=os.getenv("API_KEY", ""), type="password")
     
     # 更新欢迎页面文案
     st.markdown("""
     
-    👋 这是一个专门为华子吃货们打造的 2024 年度美食档案！
+    👋 这是一个专门为华子吃货们打造的 2025 年度美食档案！
     """)
 
     # 更新用户输入区域文案
     with st.form("user_input"):
         st.subheader("🔑 请出示你的美食证件")
         idserial = st.text_input("学号")
-        servicehall = st.text_input("Cookie中的servicehall", help="如何获取？参考 https://github.com/Huanshere/THU-2024-Food")
+        servicehall = st.text_input("Cookie中的servicehall", help="如何获取？参考 https://github.com/SphenHe/THU-202x-Food")
         submitted = st.form_submit_button("开启美食档案 🚀")
 
         if TEST_MODE:
-            idserial = "2024012345"
+            idserial = "2025012345"
             servicehall = "1234567890"
             submitted = True
 
@@ -132,9 +173,11 @@ def main():
                     data = get_record(servicehall, idserial) if not TEST_MODE else json.load(open("log.json", "r", encoding='utf-8'))
                     df_raw, df = process_data(data)
                     username = df['username'].iloc[0]
+                    shower_stats = get_shower_stats(data)
+                    card_stats = get_card_stats(data)
                     st.success("✅ 数据获取成功")
                 except Exception as e:
-                    st.error(f"❌ 数据获取失败，���检查学号和Cookie是否正确")
+                    st.error(f"❌ 数据获取失败，请检查学号和 Cookie 是否正确，并确认 Cookies 是在本电脑上获取的（而不是来自其他同学的设备）")
                     return
 
     if submitted:
@@ -152,7 +195,7 @@ def main():
                         cups = int(total_cost // 13)
                         st.markdown("""
                             <div class='stat-card card-blue'>
-                                <div class='stat-label'>2024 一共吃了</div>
+                                <div class='stat-label'>2025 一共吃了</div>
                                 <div class='stat-value'>¥{total_cost:.2f}</div>
                                 <div class='stat-label'>相当于 {cups} 杯生椰拿铁 🥥</div>
                             </div>
@@ -211,9 +254,21 @@ def main():
                     latest_prompt = get_eat_habbit_prompt(username, latest)
                     most_expensive_prompt = get_eat_habbit_prompt(username, most_expensive)
                     
-                    earliest_comment = ask_gpt(earliest_prompt)
-                    latest_comment = ask_gpt(latest_prompt)
-                    most_expensive_comment = ask_gpt(most_expensive_prompt)
+                    try:
+                        earliest_comment = ask_gpt(earliest_prompt, model=model, api_key=api_key, base_url=base_url)
+                        latest_comment = ask_gpt(latest_prompt, model=model, api_key=api_key, base_url=base_url)
+                        most_expensive_comment = ask_gpt(most_expensive_prompt, model=model, api_key=api_key, base_url=base_url)
+                    except Exception as e:
+                        st.error(
+                            "❌ 调用 AI 失败，请检查侧边栏的设置并重试，这可能是由于以下原因之一：\n\n"
+                            "1. API Key 不正确或已过期（一般为 `sk-*****` 的形式）\n"
+                            "2. Base URL 配置错误（一般为 `https://api.deepseek.com` 的形式）\n"
+                            "3. 模型名称错误或不可用（一般为 `deepseek-chat` 的形式）\n\n"
+                            f"错误信息: {str(e)}"
+                        )
+                        earliest_comment = "无法生成评论"
+                        latest_comment = "无法生成评论"
+                        most_expensive_comment = "无法生成评论"
 
                     col1, col2, col3 = st.columns(3)
                     
@@ -256,6 +311,46 @@ def main():
                             unsafe_allow_html=True
                         )
                     st.markdown("", unsafe_allow_html=True)
+
+                    # 4.5 Bonus 区域：洗澡/补卡，保持与逆天卡片相似的风格
+                    with st.expander("🎁 Bonus", expanded=False):
+                        col1, col2 = st.columns(2)
+
+                        with col1:
+                            st.markdown(
+                                """
+                                <div class='stat-card'>
+                                    <div class='stat-label'>洗澡大王 🛁</div>
+                                    <div class='stat-value'>总金额: ¥{amount:.2f}</div>
+                                    <div class='stat-label'>共计洗澡 {count} 次，平均每次 ¥{avg_amount:.2f}</div>
+                                    <div class='stat-label'>按水价为 ¥0.04 /磅计算，折合共计用开水 {weight_lb:.2f} 磅，每次洗澡用开水 {avg_weight_lb:.2f} 磅</div>
+                                </div>
+                                """.format(
+                                    count=shower_stats.get("count", 0),
+                                    amount=shower_stats.get("amount", 0.0),
+                                    avg_amount=shower_stats.get("avg_amount", 0.0),
+                                    weight_lb=shower_stats.get("weight_lb", 0.0),
+                                    avg_weight_lb=shower_stats.get("avg_weight_lb", 0.0),
+                                ),
+                                unsafe_allow_html=True,
+                            )
+
+                        with col2:
+                            st.markdown(
+                                """
+                                <div class='stat-card'>
+                                    <div class='stat-label'>补卡大王 💳</div>
+                                    <div class='stat-value'>{count} 次</div>
+                                    <div class='stat-label'>总金额: ¥{amount:.2f}</div>
+                                    <div class='stat-label'>{message}</div>
+                                </div>
+                                """.format(
+                                    count=card_stats.get("count", 0),
+                                    amount=card_stats.get("amount", 0.0),
+                                    message=card_stats.get("message", "校园卡补办消费"),
+                                ),
+                                unsafe_allow_html=True,
+                            )
 
                     # Add this section where you want to display the plot
                     st.subheader("💰 细细细则")

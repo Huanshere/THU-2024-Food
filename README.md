@@ -1,10 +1,18 @@
-# THU-2024-Food
+# THU-2025-Food
 
 一年过去了，你在华子食堂里花的钱都花在哪儿了？
 
 ## 项目简介
 
-> 本项目 Fork 自 [leverimmy/THU-Annual-Eat](https://github.com/leverimmy/THU-Annual-Eat)。部署了 SaaS 在线版本，并加入了详细的分析。
+> 本项目 Fork 自 [leverimmy/THU-Annual-Eat](https://github.com/leverimmy/THU-Annual-Eat) 与 [Huanshere/THU-2024-Food](https://github.com/Huanshere/THU-2024-Food)。[Huanshere/THU-2024-Food](https://github.com/Huanshere/THU-2024-Food) 部署了 SaaS 在线版本，并加入了详细的分析。
+>
+> 本人只对年份进行了更新，以及修改了自动筛选匹配的关键词，以尝试提取出所有食堂用餐数据。由于清华校园卡疑似对 cookies 的源 ip 有较强的绑定，同时为了确保数据安全，在此只建议**使用 [Release](https://github.com/SphenHe/THU-202x-Food/releases) 中打包好的版本**或者**自行本地部署**。
+>
+> 打包好的版本如下:
+>
+> - [Windows](https://github.com/SphenHe/THU-202x-Food/releases/latest/download/THU-Food-Summary-windows-latest.exe)
+> - [MacOS](https://github.com/SphenHe/THU-202x-Food/releases/latest/download/THU-Food-Summary-macos-latest)
+> - [Linux(Ubuntu)](https://github.com/SphenHe/THU-202x-Food/releases/latest/download/THU-Food-Summary-ubuntu-latest)。
 
 本项目是一个用于统计华清大学学生在食堂（和宿舍）的消费情况的可视化工具。通过模拟登录华清大学校园卡网站，获取学生在华子食堂的消费记录，并通过数据可视化的方式展示。
 
@@ -45,7 +53,7 @@ pip install -r requirements.txt
 ```bash
 cp .env.example .env
 ```
-编辑 `.env` 文件，填入必要的 API 信息
+编辑 `.env` 文件，填入必要的 API 信息、BASE_URL 以及模型名称
 
 5. 运行应用：
 ```bash
@@ -58,15 +66,15 @@ streamlit run st.py
 
 2. 构建并运行：
 ```bash
-docker build -t thu2024-food .
-docker run -p 3000:3000 --env-file .env thu2024-food
+docker build -t thu202x-food .
+docker run -p 3000:3000 --env-file .env thu202x-food
 ```
 
 3. 设置环境变量：
 ```bash
 cp .env.example .env
 ```
-编辑 `.env` 文件，填入必要的 API 信息
+编辑 `.env` 文件，填入必要的 API 信息、BASE_URL 以及模型名称
 
 4. 访问 http://localhost:3000 即可使用。
 
